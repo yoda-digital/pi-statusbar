@@ -21,7 +21,7 @@ Or clone into your Pi extensions directory:
 
 ```bash
 cd ~/.pi/extensions
-git clone https://github.com/nalyk/pi-statusbar.git
+git clone https://github.com/yoda-digital/pi-statusbar.git
 ```
 
 ## Layout
@@ -170,7 +170,7 @@ Persisted to `~/.pi/agent/statusbar.json`:
 
 ```bash
 # Clone
-git clone https://github.com/nalyk/pi-statusbar.git
+git clone https://github.com/yoda-digital/pi-statusbar.git
 
 # Install in Pi (symlink for development)
 ln -s $(pwd)/pi-statusbar ~/.pi/extensions/pi-statusbar
