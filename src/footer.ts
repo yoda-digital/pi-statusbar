@@ -49,12 +49,12 @@ export class StatusbarFooterComponent implements Component {
 		const lines: string[] = [];
 
 		// ── Line 1: PWD + git branch + session name ──────────────────────
-		let pwd = shortenPath(this.getCwd());
+		const pathStr = th.fg("muted", shortenPath(this.getCwd()));
 		const branch = this.footerData.getGitBranch();
-		if (branch) pwd = `${pwd} (${branch})`;
+		const branchStr = branch ? th.fg("success", ` (${branch})`) : "";
 		const sessionName = this.getSessionName();
-		if (sessionName) pwd = `${pwd} • ${sessionName}`;
-		lines.push(truncateToWidth(th.fg("dim", pwd), width, th.fg("dim", "...")));
+		const sessionStr = sessionName ? th.fg("dim", ` • ${sessionName}`) : "";
+		lines.push(truncateToWidth(`${pathStr}${branchStr}${sessionStr}`, width, th.fg("dim", "...")));
 
 		// ── Line 2: Pluggable segment bar ────────────────────────────────
 		const sep = getSeparators(this.config.separator);

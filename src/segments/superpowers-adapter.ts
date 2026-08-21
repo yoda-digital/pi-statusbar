@@ -5,11 +5,13 @@
  * this adapter intercepts tool_result events for the 'todo' and 'subagent'
  * tools to reconstruct display state.
  *
- * If pi-superpowers DOES register natively, these adapter segments are
- * superseded (the registry replaces segments by pluginId).
+ * Visual design:
+ *   Todo: mini progress bar ✓3 ◐1 ○2 (3/6)
+ *   Subagent: ⚡ running/done/failed with bg-colored activity indicator
  */
 
 import type { StatusbarSegmentDef } from "../types.js";
+import { pill } from "../utils.js";
 
 // ─── Adapter State ───────────────────────────────────────────────────────────
 
@@ -50,7 +52,6 @@ export function createSuperpowersAdapterState(): SuperpowersAdapterState {
 
 /**
  * Update state from a tool_result event.
- * Called by the event handler in index.ts for every tool_result.
  */
 export function handleToolResult(
 	state: SuperpowersAdapterState,
@@ -128,11 +129,11 @@ export function detectBootstrap(systemPrompt: string): boolean {
 
 /**
  * Create superpowers adapter segments.
- * These use intercepted tool events as a fallback.
  */
 export function createSuperpowersAdapterSegments(state: SuperpowersAdapterState): StatusbarSegmentDef[] {
 	return [
 		// ── Todo segment ─────────────────────────────────────────────────
+		// Shows done✓/in-progress◐/pending○ with fraction
 		{
 			id: "superpowers:todo",
 			position: "left",
@@ -141,34 +142,44 @@ export function createSuperpowersAdapterSegments(state: SuperpowersAdapterState)
 				if (!state.detected || state.todoTotal === 0) return null;
 
 				const pending = state.todoTotal - state.todoDone - state.todoInProgress;
-				const parts: string[] = [theme.fg("accent", "TODO")];
 
-				if (state.todoDone > 0) parts.push(theme.fg("success", `${state.todoDone}✓`));
-				if (state.todoInProgress > 0) parts.push(theme.fg("warning", `${state.todoInProgress}◐`));
-				if (pending > 0) parts.push(theme.fg("dim", `${pending}○`));
+				// Mini progress: checkmarks, spinners, circles
+				const parts: string[] = [];
 
-				parts.push(theme.fg("muted", `${state.todoDone}/${state.todoTotal}`));
+				if (state.todoDone > 0) {
+					parts.push(theme.fg("success", `${state.todoDone}✓`));
+				}
+				if (state.todoInProgress > 0) {
+					parts.push(theme.fg("warning", `${state.todoInProgress}◐`));
+				}
+				if (pending > 0) {
+					parts.push(theme.fg("dim", `${pending}○`));
+				}
 
-				return parts.join(" ");
+				// Fraction as dim context
+				const fraction = theme.fg("dim", `(${state.todoDone}/${state.todoTotal})`);
+
+				return parts.join(theme.fg("dim", "·")) + " " + fraction;
 			},
 		},
 
 		// ── Subagent segment ─────────────────────────────────────────────
+		// Activity indicator with bg pill when agents are running
 		{
 			id: "superpowers:subagent",
 			position: "left",
 			priority: 42,
 			render: (theme) => {
 				if (!state.detected) return null;
-				// Only show when something is happening or has happened
 				if (state.subagentRunning === 0 && state.subagentCompleted === 0 && state.subagentFailed === 0) {
 					return null;
 				}
 
-				const parts: string[] = [theme.fg("accent", "⚡")];
+				const parts: string[] = [];
 
 				if (state.subagentRunning > 0) {
-					parts.push(theme.fg("warning", `${state.subagentRunning} running`));
+					// Active agents get a bg-colored indicator
+					parts.push(pill(theme, "toolPendingBg", "accent", ` ⚡${state.subagentRunning} `));
 				}
 				if (state.subagentCompleted > 0) {
 					parts.push(theme.fg("success", `${state.subagentCompleted}✓`));

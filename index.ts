@@ -110,15 +110,35 @@ export default function piStatusbar(pi: ExtensionAPI) {
 		pi.events.emit(CH_READY, null);
 	});
 
+	// ── Animation timer for working indicator ────────────────────────────
+	// Cycles the mode dot (◐◓◑◒) every 250ms while the agent is working.
+	let animTimer: ReturnType<typeof setInterval> | null = null;
+
+	function startAnimation(): void {
+		if (animTimer) return;
+		animTimer = setInterval(() => {
+			if (coreState.isWorking) registry.notifyUpdate();
+		}, 250);
+	}
+
+	function stopAnimation(): void {
+		if (animTimer) {
+			clearInterval(animTimer);
+			animTimer = null;
+		}
+	}
+
 	// ── Agent lifecycle events ────────────────────────────────────────────
 	pi.on("agent_start", async (_event, ctx) => {
 		coreState.isWorking = true;
 		coreState.hasError = false;
+		startAnimation();
 		registry.notifyUpdate();
 	});
 
 	pi.on("agent_end", async (_event, ctx) => {
 		coreState.isWorking = false;
+		stopAnimation();
 		refreshCoreState(coreState, ctx);
 		computeUsageFromSession(coreState, ctx);
 		registry.notifyUpdate();

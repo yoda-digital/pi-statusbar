@@ -87,5 +87,5 @@ export function detectNerdFonts(): boolean {
  */
 export function autoDetectStyle(): SeparatorStyle {
 	if (detectNerdFonts()) return "powerline";
-	return "pipe";
+	return "arrow";
 }

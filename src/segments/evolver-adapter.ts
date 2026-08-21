@@ -5,13 +5,15 @@
  * without event bus support), this adapter reads evolve.json directly from
  * disk and creates display segments from it.
  *
- * If pi-evolver DOES register natively, these adapter segments are superseded
- * (the registry replaces segments by pluginId).
+ * Visual design:
+ *   ◆ badge with learning/candidate/skill counts
+ *   Candidates flash warning color when many are pending review
  */
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { StatusbarSegmentDef } from "../types.js";
+import { pill } from "../utils.js";
 
 // ─── Evolver DB types (minimal subset for reading) ───────────────────────────
 
@@ -59,7 +61,7 @@ function readDB(state: EvolverAdapterState): EvolveDB | null {
 		state.lastReadTs = now;
 		return state.db;
 	} catch {
-		return state.db; // return stale data on read error
+		return state.db;
 	}
 }
 
@@ -102,20 +104,26 @@ export function createEvolverAdapterSegments(state: EvolverAdapterState): Status
 				const accepted = learnings.filter((l) => l.accepted).length;
 				const skills = countSkills(state.storeDir);
 
-				const parts: string[] = [theme.fg("accent", "EVO")];
-				parts.push(`${total}L`);
+				// Badge label
+				const label = theme.bold(theme.fg("accent", "◆"));
+
+				// Counts with visual hierarchy
+				const parts: string[] = [label];
+				parts.push(theme.fg("muted", `${total}`));
 
 				if (candidates > 0) {
-					parts.push(theme.fg("warning", `${candidates}C`));
+					// Candidates flash warning when many pending
+					const candColor = candidates > 5 ? "warning" : "muted";
+					parts.push(theme.fg(candColor, `${candidates}C`));
 				}
 				if (accepted > 0) {
 					parts.push(theme.fg("success", `${accepted}A`));
 				}
 				if (skills > 0) {
-					parts.push(theme.fg("dim", `${skills}S`));
+					parts.push(theme.fg("accent", `${skills}S`));
 				}
 
-				return parts.join(" ");
+				return parts.join(theme.fg("dim", "·"));
 			},
 		},
 	];

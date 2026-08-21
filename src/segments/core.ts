@@ -1,14 +1,27 @@
 /**
  * Built-in core segments — data sourced from Pi's native ExtensionContext.
  *
- * These segments replicate and enhance the data from Pi's default footer,
- * making it available through the segment registry so it can be reordered,
- * hidden, or extended by configuration.
+ * Visual design:
+ *   - Mode indicator: bg-colored pill with animated dot during work
+ *   - Context bar: gradient ▰▱ bar with color shift at 60%/80%
+ *   - Token stats: bold numbers with directional arrows
+ *   - Cost: compact with subscription indicator
+ *   - Model: bg-colored pill on the right with thinking level
+ *   - Sparkline: braille micro-chart of token burn rate
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { StatusbarSegmentDef } from "../types.js";
-import { formatCost, formatTokens, renderBar } from "../utils.js";
+import {
+	formatCost,
+	formatTokens,
+	renderGradientBar,
+	pill,
+	nextWorkFrame,
+	resetWorkFrame,
+	sparkline,
+	compactModel,
+} from "../utils.js";
 
 // ─── State holders (populated by event handlers in index.ts) ─────────────────
 
@@ -84,6 +97,8 @@ export function refreshCoreState(state: CoreState, ctx: ExtensionContext): void 
 	// Note: thinkingLevel is NOT on ExtensionContext — it's tracked via the
 	// thinking_level_select event handler in index.ts. Don't overwrite here.
 	state.isWorking = !ctx.isIdle();
+
+	if (!state.isWorking) resetWorkFrame();
 }
 
 /**
@@ -124,19 +139,28 @@ export function computeUsageFromSession(state: CoreState, ctx: ExtensionContext)
  */
 export function createCoreSegments(state: CoreState): StatusbarSegmentDef[] {
 	return [
-		// ── Mode indicator (leftmost) ────────────────────────────────────
+		// ── Mode indicator (leftmost) ─────────────────────────────────────
+		// Background-colored pill: green=idle, teal=working, red=error
+		// Animated dot cycles through ◐◓◑◒ during active work
 		{
 			id: "core:mode",
 			position: "left",
 			priority: 95,
 			render: (theme) => {
-				if (state.hasError) return theme.fg("error", "✗");
-				if (state.isWorking) return theme.fg("accent", "●");
-				return theme.fg("success", "●");
+				if (state.hasError) {
+					return pill(theme, "toolErrorBg", "error", " ✗ ");
+				}
+				if (state.isWorking) {
+					const frame = nextWorkFrame();
+					return pill(theme, "toolPendingBg", "accent", ` ${frame} `);
+				}
+				return pill(theme, "toolSuccessBg", "success", " ● ");
 			},
 		},
 
-		// ── Context usage bar ────────────────────────────────────────────
+		// ── Context usage bar ─────────────────────────────────────────────
+		// Gradient bar: ▰▰▰▰▱▱▱▱▱▱ with color shift at 60%/80%
+		// Shows percentage, window size, and auto-compact indicator
 		{
 			id: "core:context",
 			position: "left",
@@ -146,75 +170,112 @@ export function createCoreSegments(state: CoreState): StatusbarSegmentDef[] {
 
 				const pct = state.contextPercent;
 				const pctStr = pct !== null ? `${pct.toFixed(0)}%` : "?";
-				const bar = pct !== null ? renderBar(pct, 8) : "░".repeat(8);
 				const windowStr = formatTokens(state.contextWindow);
 
-				// Auto-compact indicator
-				const auto = state.autoCompact ? " ⟳" : "";
+				// Gradient bar — color shifts based on usage
+				const bar = pct !== null
+					? renderGradientBar(pct, 10, theme)
+					: theme.fg("dim", "▱".repeat(10));
 
-				// Color based on usage level
-				let colorize: (s: string) => string;
-				if (pct !== null && pct > 90) {
-					colorize = (s) => theme.fg("error", s);
-				} else if (pct !== null && pct > 70) {
-					colorize = (s) => theme.fg("warning", s);
+				// Auto-compact indicator
+				const auto = state.autoCompact ? theme.fg("dim", " ⟳") : "";
+
+				// Percentage colored by urgency
+				let pctColored: string;
+				if (pct !== null && pct > 80) {
+					pctColored = theme.bold(theme.fg("error", pctStr));
+				} else if (pct !== null && pct > 60) {
+					pctColored = theme.bold(theme.fg("warning", pctStr));
 				} else {
-					colorize = (s) => theme.fg("muted", s);
+					pctColored = theme.fg("muted", pctStr);
 				}
 
-				return colorize(`${bar} ${pctStr}/${windowStr}${auto}`);
+				return `${bar} ${pctColored}${theme.fg("dim", "/" + windowStr)}${auto}`;
 			},
 		},
 
-		// ── Token stats (input/output/cache) ─────────────────────────────
+		// ── Token stats (input/output/cache) ──────────────────────────────
+		// Bold numbers with directional arrows and cache indicators
 		{
 			id: "core:tokens",
 			position: "left",
 			priority: 60,
 			render: (theme) => {
 				const parts: string[] = [];
-				if (state.totalInput) parts.push(`↑${formatTokens(state.totalInput)}`);
-				if (state.totalOutput) parts.push(`↓${formatTokens(state.totalOutput)}`);
-				if (state.totalCacheRead) parts.push(`${theme.fg("success", "R")}${formatTokens(state.totalCacheRead)}`);
-				if (state.totalCacheWrite) parts.push(`${theme.fg("warning", "W")}${formatTokens(state.totalCacheWrite)}`);
+
+				if (state.totalInput) {
+					parts.push(theme.fg("dim", "↑") + theme.bold(theme.fg("text", formatTokens(state.totalInput))));
+				}
+				if (state.totalOutput) {
+					parts.push(theme.fg("dim", "↓") + theme.bold(theme.fg("text", formatTokens(state.totalOutput))));
+				}
+				if (state.totalCacheRead) {
+					parts.push(theme.fg("success", "⊞") + theme.fg("muted", formatTokens(state.totalCacheRead)));
+				}
 				if (parts.length === 0) return null;
-				return theme.fg("dim", parts.join(" "));
+				return parts.join(" ");
 			},
 		},
 
-		// ── Cost ─────────────────────────────────────────────────────────
+		// ── Sparkline (token burn rate history) ───────────────────────────
+		// Braille micro-chart showing per-turn output token trends
+		{
+			id: "core:sparkline",
+			position: "left",
+			priority: 35,
+			render: (theme) => {
+				if (state.tokenHistory.length < 3) return null;
+				const chart = sparkline(state.tokenHistory, 6);
+				return theme.fg("accent", chart);
+			},
+		},
+
+		// ── Cost ──────────────────────────────────────────────────────────
 		{
 			id: "core:cost",
 			position: "left",
 			priority: 55,
 			render: (theme) => {
 				if (!state.totalCost && !state.usingSubscription) return null;
-				const sub = state.usingSubscription ? " sub" : "";
-				return theme.fg("dim", `${formatCost(state.totalCost)}${sub}`);
+				if (state.usingSubscription) {
+					return theme.fg("dim", "sub");
+				}
+				return theme.fg("dim", formatCost(state.totalCost));
 			},
 		},
 
-		// ── Model name (rightmost) ───────────────────────────────────────
+		// ── Model name (rightmost) ────────────────────────────────────────
+		// Background-colored pill with model name and thinking level
 		{
 			id: "core:model",
 			position: "right",
 			priority: 90,
 			render: (theme) => {
-				let text = state.modelId;
+				let text = compactModel(state.modelId);
 
 				// Show provider prefix if multiple providers
 				if (state.providerCount > 1 && state.modelProvider) {
-					text = `(${state.modelProvider}) ${text}`;
+					text = `${state.modelProvider}:${text}`;
 				}
 
-				// Thinking level for reasoning models
-				if (state.modelReasoning && state.thinkingLevel !== "off") {
-					text = `${text} • ${state.thinkingLevel}`;
-				} else if (state.modelReasoning) {
-					text = `${text} • thinking off`;
+				// Thinking level indicator with level-specific colors
+				let levelStr = "";
+				if (state.modelReasoning) {
+					const level = state.thinkingLevel;
+					if (level === "off") {
+						levelStr = theme.fg("dim", " · off");
+					} else {
+						// Use Pi's thinking-level-specific colors
+						const thinkingColor = `thinking${level.charAt(0).toUpperCase() + level.slice(1)}`;
+						try {
+							levelStr = " · " + theme.fg(thinkingColor, level);
+						} catch {
+							levelStr = " · " + theme.fg("accent", level);
+						}
+					}
 				}
 
-				return theme.fg("dim", text);
+				return pill(theme, "selectedBg", "text", ` ${text}${levelStr} `);
 			},
 		},
 	];

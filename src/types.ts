@@ -17,8 +17,15 @@
  */
 export interface PiTheme {
 	fg(color: string, text: string): string;
+	bg(color: string, text: string): string;
 	bold(text: string): string;
 	italic(text: string): string;
+	underline(text: string): string;
+	inverse(text: string): string;
+	/** Raw ANSI escape for foreground — for manual composition (fg+bg combos). */
+	getFgAnsi(color: string): string;
+	/** Raw ANSI escape for background — for manual composition. */
+	getBgAnsi(color: string): string;
 }
 
 // ─── Event Bus Channels ──────────────────────────────────────────────────────
@@ -123,9 +130,9 @@ export interface StatusbarConfig {
 
 /** Default configuration. */
 export const DEFAULT_CONFIG: StatusbarConfig = {
-	separator: "pipe",
+	separator: "arrow",
 	contextBar: true,
-	sparklines: false,
+	sparklines: true,
 	maxLines: 3,
 	hiddenSegments: [],
 	segmentOrder: [],
