@@ -1,0 +1,17 @@
+{
+  "name": "pi-statusbar",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Pluggable, extensible statusbar for the Pi coding agent. Everything is a plugin — other Pi extensions register segments via the event bus.",
+  "license": "MIT",
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["index.ts"]
+  },
+  "files": [
+    "index.ts",
+    "src/",
+    "README.md"
+  ],
+  "author": "Ion (Nalyk) Calmîș <dev.ungheni@gmail.com>"
+}
