@@ -14,14 +14,7 @@ pi-statusbar replaces Pi's default footer with a fully customizable statusbar th
 ## Installation
 
 ```bash
-pi install pi-statusbar
-```
-
-Or clone into your Pi extensions directory:
-
-```bash
-cd ~/.pi/extensions
-git clone https://github.com/yoda-digital/pi-statusbar.git
+pi install git:github.com/yoda-digital/pi-statusbar
 ```
 
 ## Layout
@@ -169,11 +162,9 @@ Persisted to `~/.pi/agent/statusbar.json`:
 ## Development
 
 ```bash
-# Clone
-git clone https://github.com/yoda-digital/pi-statusbar.git
-
-# Install in Pi (symlink for development)
-ln -s $(pwd)/pi-statusbar ~/.pi/extensions/pi-statusbar
+git clone git@github.com:yoda-digital/pi-statusbar.git
+cd pi-statusbar
+pi install .
 ```
 
 This is a TypeScript Pi extension — no build step required. Pi loads `.ts` files directly.
