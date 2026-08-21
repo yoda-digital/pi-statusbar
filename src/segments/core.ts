@@ -81,7 +81,8 @@ export function refreshCoreState(state: CoreState, ctx: ExtensionContext): void 
 	state.modelId = ctx.model?.id || "no-model";
 	state.modelProvider = ctx.model?.provider || "";
 	state.modelReasoning = ctx.model?.reasoning ?? false;
-	state.thinkingLevel = ctx.thinkingLevel || "off";
+	// Note: thinkingLevel is NOT on ExtensionContext — it's tracked via the
+	// thinking_level_select event handler in index.ts. Don't overwrite here.
 	state.isWorking = !ctx.isIdle();
 }
 

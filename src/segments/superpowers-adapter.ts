@@ -165,7 +165,7 @@ export function createSuperpowersAdapterSegments(state: SuperpowersAdapterState)
 					return null;
 				}
 
-				const parts: string[] = [theme.fg("purple", "⚡")];
+				const parts: string[] = [theme.fg("accent", "⚡")];
 
 				if (state.subagentRunning > 0) {
 					parts.push(theme.fg("warning", `${state.subagentRunning} running`));
